@@ -1,0 +1,51 @@
+# Secrets
+.env
+.env.*
+!.env.example
+secrets/
+
+# Node / TypeScript
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.stryker-tmp/
+reports/
+
+# PHP / Symfony
+vendor/
+var/
+.phpunit.cache/
+.phpunit.result.cache
+.php-cs-fixer.cache
+infection.log
+
+# Données CouchDB
+couchdb-data/
+deploy/data/
+
+# Vault de test local et exports Notion (données personnelles)
+vault-test/
+vault-local/
+migration/exports/
+*.zip
+
+# Configuration Obsidian propre à un poste
+.obsidian/workspace*.json
+.obsidian/plugins/obsidian-livesync/data.json
+
+# Claude Code, fichiers locaux
+.claude/settings.local.json
+.claude/worktrees/
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
