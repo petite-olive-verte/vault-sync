@@ -14,12 +14,14 @@ permissions:
 
 jobs:
   deploy:
-    name: Pile CouchDB et Caddy
+    name: Pile CouchDB, Caddy et déploiement
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck
-        run: shellcheck deploy/tests/*.sh
-      - name: Test d'intégration
+        run: shellcheck deploy/*.sh deploy/tests/*.sh
+      - name: Test d'intégration de la pile
         run: bash deploy/tests/integration.sh
+      - name: Test de deploy.sh
+        run: bash deploy/tests/deploy-script.sh
