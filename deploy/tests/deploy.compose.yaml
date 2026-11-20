@@ -1,0 +1,35 @@
+# Pile de test de deploy.sh (voir deploy-script.sh).
+#
+# ssh-host joue le serveur : il reçoit les fichiers par SSH et lance Docker par
+# le socket de la machine de test, donc les conteneurs de obsidian-sync
+# démarrent à côté de ce Caddy. Le dossier apps/ de frankendeploy est un volume
+# partagé entre les deux, monté aux mêmes chemins que sur le serveur.
+services:
+  ssh-host:
+    build: ./ssh-host
+    ports:
+      - "127.0.0.1:${TEST_SSH_PORT:-2222}:22"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - caddy-apps:/opt/frankendeploy/caddy/apps
+
+  caddy:
+    image: caddy:2.11.6-alpine
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    ports:
+      - "127.0.0.1:${TEST_HTTPS_PORT:-18445}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-apps:/config/apps
+    networks:
+      - frankendeploy
+
+volumes:
+  caddy-apps:
+
+networks:
+  # Créé par deploy-script.sh s'il n'existe pas, comme frankendeploy le crée
+  # sur le serveur.
+  frankendeploy:
+    external: true
+    name: frankendeploy

@@ -89,7 +89,7 @@ echo "Démarrage de la pile de test"
 # créée. On attend sa fin, comme on le fera au déploiement.
 "${compose[@]}" up -d --quiet-pull >/dev/null 2>&1
 check "couchdb-init crée la base et s'arrête sans erreur" \
-  "${compose[@]}" wait couchdb-init
+  test "$(docker wait "$("${compose[@]}" ps -a -q couchdb-init)")" = 0
 # Caddy crée son autorité locale au premier certificat : on lui laisse le temps.
 wait_until "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$workdir/root.crt" || true
 wait_until couchdb_ready || true
