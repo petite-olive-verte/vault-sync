@@ -1,6 +1,6 @@
 ---
-statut: Proposé
-date: 2026-11-06
+statut: Accepté
+date: 2026-11-20
 decideurs: Olivier
 ---
 
@@ -24,7 +24,7 @@ Dans Notion, Olivier pilote sa prospection depuis un tableau de bord : relances 
 
 ## Décision
 
-Option proposée : « Obsidian Bases », parce que c'est un plugin intégré qui marche sur téléphone et que ses vues tiennent dans des fichiers `.base`.
+Option retenue : « Obsidian Bases », parce que c'est un plugin intégré qui marche sur téléphone et que ses vues tiennent dans des fichiers `.base`.
 
 - `CRM/CRM.base` porte les vues Relances à faire, Pipeline et Prescripteurs.
 - `Tâches/Tâches.base` porte les vues Cette semaine, En retard, Lyve…
@@ -66,3 +66,4 @@ Après la migration, les relances des deux prochaines semaines apparaissent dans
 
 - Esquisse de `CRM.base` dans le [plan détaillé](https://claude.ai/artifact/U5erbwwK3DnLqGFFNV6SnQ).
 - Propriétés des fiches dans le [cadrage](../cadrage.md#structure-du-vault).
+- À trancher au début de l'épique tableau de bord : dans Notion, la vue « Relances à faire » du tableau de bord garde « En veille » parmi les statuts actifs (inventaire du 2026-11-19), alors que le tableau ci-dessus l'exclut ; et Contacts a deux vues « Pipeline » et deux « Relances à faire » aux filtres différents.

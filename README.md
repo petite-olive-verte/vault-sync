@@ -4,32 +4,33 @@ Ce dépôt prépare le remplacement de Notion par un vault Obsidian, synchronis�
 
 ## État
 
-Cadrage, rien de développé. Le grill de conception tranche les questions ouvertes du [cadrage](docs/cadrage.md#questions-pour-le-grill), puis le travail part en épiques et issues dans le Project GitHub « Migration Notion → Obsidian ». Rien n'est installé sur le serveur BetClash.
+Grill fait (19 et 20 novembre 2026), rien de développé. Les décisions sont dans le [cadrage](docs/cadrage.md) et les [ADR](docs/adr/README.md) ; le travail part en quatre épiques, dans l'ordre : infrastructure et synchro, migration Notion, MCP, tableau de bord. Rien n'est installé sur le serveur BetClash.
 
 ## Architecture
 
 ```
 Ordinateur (Obsidian + LiveSync) ─┐
-Téléphone  (Obsidian + LiveSync) ─┼─ HTTPS ─ Caddy ─┬─ CouchDB ⇄ Pont LiveSync ⇄ Fichiers du vault (Markdown)
-Claude (claude.ai, connecteur MCP)┘                 └─ Serveur MCP ───────────────────┘
-                                                        Sauvegarde nuit → stockage objet UE
+Téléphone  (Obsidian + LiveSync) ─┼─ HTTPS ─ Caddy partagé ─┬─ CouchDB ⇄ CLI LiveSync (daemon) ⇄ Fichiers du vault (Markdown)
+Claude (claude.ai, connecteur MCP)┘   (frankendeploy)        └─ Serveur MCP + OAuth ─────────────────────┘
+                                                                Sauvegarde nuit (restic) → S3 Infomaniak
 ```
 
-Les appareils synchronisent avec CouchDB. Le pont LiveSync tient à jour une copie du vault en fichiers Markdown. Le serveur MCP lit et écrit ces fichiers pour Claude, et la sauvegarde les envoie chaque nuit vers un stockage objet en Europe.
+Les appareils synchronisent avec CouchDB. La CLI officielle de LiveSync tient à jour une copie du vault en fichiers Markdown. Le serveur MCP lit et écrit ces fichiers pour Claude, et la sauvegarde les envoie chaque nuit, chiffrés, vers le stockage S3 d'Infomaniak.
 
 | Service | Rôle | Exposé sur Internet |
 | --- | --- | --- |
-| `couchdb` | Base de synchro LiveSync | Oui, en HTTPS via Caddy |
-| `livesync-bridge` | Recopie CouchDB vers les fichiers du vault, et inversement | Non |
-| `vault-mcp` | Serveur MCP pour Claude | Oui, en HTTPS via Caddy, authentifié |
-| `caddy` | Certificats et HTTPS automatiques | Ports 80 et 443 |
+| `couchdb` | Base de synchro LiveSync | Oui, `sync.olivier-petit.dev`, via le Caddy partagé |
+| `livesync-cli` | Recopie CouchDB vers les fichiers du vault, et inversement | Non |
+| `vault-mcp` | Serveur MCP et OAuth pour Claude | Oui, `mcp.olivier-petit.dev`, via le Caddy partagé |
 
-Le projet n'utilise que des services européens. Les dépendances hors UE sont listées et assumées une par une dans l'[ADR 0005](docs/adr/0005-hebergement-serveur-betclash.md#dépendances-hors-ue).
+Le HTTPS vient du Caddy de frankendeploy, déjà en place sur le serveur pour BetClash.
+
+Le projet n'utilise que des services européens (Union européenne ou Suisse). Les dépendances hors Europe sont listées et assumées une par une dans l'[ADR 0005](docs/adr/0005-hebergement-serveur-betclash.md#dépendances-hors-europe).
 
 ## Arborescence prévue
 
 ```
-deploy/           compose.yaml, Caddyfile, scripts de sauvegarde
+deploy/           compose.yaml, vault.caddy, deploy.sh, scripts de sauvegarde
 mcp/              serveur MCP
 migration/        scripts d'import et de nettoyage de l'export Notion
 vault-template/   structure du vault, modèles de notes, fichiers .base

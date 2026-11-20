@@ -7,10 +7,10 @@ Chaque décision structurante du projet a son ADR, au format [MADR](https://adr.
 | N° | Décision | Statut | Date |
 | --- | --- | --- | --- |
 | [0001](0001-synchro-livesync-couchdb.md) | Synchroniser le vault avec Self-hosted LiveSync et CouchDB | Accepté | 2026-11-06 |
-| [0002](0002-pont-livesync-fichiers-serveur.md) | Matérialiser le vault en fichiers sur le serveur avec le pont LiveSync | Proposé | 2026-11-06 |
-| [0003](0003-mcp-maison-sur-fichiers.md) | Donner accès à Claude par un serveur MCP maison sur les fichiers du vault | Proposé | 2026-11-06 |
-| [0004](0004-dashboard-obsidian-bases.md) | Construire le tableau de bord avec Obsidian Bases | Proposé | 2026-11-06 |
-| [0005](0005-hebergement-serveur-betclash.md) | Héberger sur le serveur BetClash, en Docker Compose isolé | Proposé | 2026-11-06 |
+| [0002](0002-pont-livesync-fichiers-serveur.md) | Matérialiser le vault en fichiers sur le serveur avec la CLI officielle de LiveSync | Accepté | 2026-11-20 |
+| [0003](0003-mcp-maison-sur-fichiers.md) | Donner accès à Claude par un serveur MCP maison sur les fichiers du vault | Accepté | 2026-11-20 |
+| [0004](0004-dashboard-obsidian-bases.md) | Construire le tableau de bord avec Obsidian Bases | Accepté | 2026-11-20 |
+| [0005](0005-hebergement-serveur-betclash.md) | Héberger sur le serveur BetClash, en Docker Compose isolé | Accepté | 2026-11-20 |
 
 ## Statuts
 

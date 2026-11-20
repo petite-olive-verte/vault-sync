@@ -5,12 +5,14 @@
 - `develop` est la branche par défaut. Tout le travail y arrive par PR.
 - `main` suit la production. Elle se met à jour par une PR de `develop` vers `main`.
 - Personne ne pousse directement sur `develop` ni sur `main`.
-- Une issue, une branche, créée depuis `develop` et nommée `<type>/<N>-<slug>`. Exemple : `feat/12-outil-relances-du-jour`.
+- Une épique, une branche `epic/<slug>` (le slug de son label `epic:<slug>`), créée depuis `develop` avant sa première issue. L'épique finie, une PR `epic/<slug>` → `develop`.
+- Une issue, une branche, créée depuis la branche de son épique (depuis `develop` pour une issue hors épique) et nommée `<type>/<N>-<slug>`. Exemple : `feat/12-outil-relances-du-jour`.
 
 ## Pull requests
 
-- Une PR vise `develop` et traite une seule issue.
-- Son corps contient `Closes #N`, pour que GitHub ferme l'issue au merge.
+- Une PR traite une seule issue. Elle vise la branche de son épique, ou `develop` hors épique.
+- Son corps contient `Closes #N`. GitHub ne ferme l'issue qu'au merge dans `develop`, donc à la fin de l'épique.
+- Rien n'est commité, poussé ni mergé sans l'accord d'Olivier sur le diff.
 - Le modèle `.github/pull_request_template.md` est rempli en entier : contexte, ce qui change, comment tester, checklist.
 - La PR met à jour la documentation et le [runbook](docs/runbook.md) quand elle change le comportement ou le déploiement.
 - Une décision structurante ajoute un ADR dans [`docs/adr/`](docs/adr/README.md), avec le label `adr`.
@@ -58,5 +60,5 @@ Documentation, issues, PR et messages de commit s'écrivent en français. Les no
 
 ## Services et secrets
 
-- Services européens uniquement. Une PR qui ajoute une dépendance hors UE le dit dans sa description et l'inscrit dans l'[ADR 0005](docs/adr/0005-hebergement-serveur-betclash.md#dépendances-hors-ue).
+- Services européens uniquement (Union européenne ou Suisse). Une PR qui ajoute une dépendance hors Europe le dit dans sa description et l'inscrit dans l'[ADR 0005](docs/adr/0005-hebergement-serveur-betclash.md#dépendances-hors-europe).
 - Aucun secret dans le dépôt. `.env.example` liste les variables, sans valeur.

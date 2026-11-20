@@ -11,29 +11,31 @@ Remplacer Notion par un vault Obsidian synchronisé sur tous les appareils d'Oli
 | Sujet | Décision | Date |
 | --- | --- | --- |
 | Synchronisation | Self-hosted LiveSync (plugin Obsidian) + CouchDB sur le serveur BetClash | 06/11/2026 |
-| Fichiers côté serveur | Pont LiveSync (livesync-bridge) qui matérialise le vault en Markdown sur le serveur, dans les deux sens | 06/11/2026 (proposé) |
-| Accès Claude | MCP maison sur les fichiers du vault, en HTTPS derrière Caddy, authentifié, connecté à claude.ai comme connecteur personnalisé | 06/11/2026 (proposé) |
-| Dashboard | Obsidian Bases (plugin intégré) : `CRM.base`, `Tâches.base`, note `00 Tableau de bord.md` | 06/11/2026 (proposé) |
+| Fichiers côté serveur | CLI officielle de LiveSync en mode `daemon`, version épinglée, qui matérialise le vault en Markdown sur le serveur, dans les deux sens ([ADR 0002](adr/0002-pont-livesync-fichiers-serveur.md)) | 20/11/2026 |
+| Accès Claude | MCP maison en TypeScript sur les fichiers du vault, `mcp.olivier-petit.dev`, OAuth par `oidc-provider` (un seul client, mot de passe d'Olivier), filtre IP d'Anthropic sur `/mcp` et `/token` ([ADR 0003](adr/0003-mcp-maison-sur-fichiers.md)) | 20/11/2026 |
+| Dashboard | Obsidian Bases (plugin intégré) : `CRM.base`, `Tâches.base`, note `00 Tableau de bord.md` ([ADR 0004](adr/0004-dashboard-obsidian-bases.md)) | 20/11/2026 |
 | Notion | Gardé en lecture seule un mois, rien supprimé | 06/11/2026 |
-| Hébergement | Serveur BetClash, Docker Compose dans `/opt/obsidian-sync`, isolé de BetClash ; sauvegardes hors serveur sur stockage objet Scaleway ou OVHcloud | 06/11/2026 (proposé) |
+| Hébergement | Serveur BetClash (Infomaniak, Genève), Docker Compose dans `/opt/obsidian-sync`, Caddy partagé de frankendeploy, `sync.` et `mcp.olivier-petit.dev` en DNS seul ; déploiement depuis le Mac par SSH ; sauvegardes restic vers le S3 d'Infomaniak ; sondes healthchecks.io ([ADR 0005](adr/0005-hebergement-serveur-betclash.md)) | 20/11/2026 |
+| Tests | Unitaires vitest ; intégration sur une pile Compose de test (CouchDB + CLI) ; e2e : test automatique du parcours OAuth et liste de contrôle manuelle depuis claude.ai | 20/11/2026 |
 
-Contraintes permanentes : services européens uniquement (signaler toute dépendance hors UE), TDD (rouge puis vert), runbook (déploiement, redémarrage, sauvegardes), ADR pour chaque décision structurante.
+Contraintes permanentes : services européens uniquement, Union européenne ou Suisse (signaler toute dépendance hors Europe), TDD (rouge puis vert), runbook (déploiement, redémarrage, sauvegardes), ADR pour chaque décision structurante.
 
 ## Architecture cible
 
 ```
 Ordinateur (Obsidian + LiveSync) ─┐
-Téléphone  (Obsidian + LiveSync) ─┼─ HTTPS ─ Caddy ─┬─ CouchDB ⇄ Pont LiveSync ⇄ Fichiers du vault (Markdown)
-Claude (claude.ai, connecteur MCP)┘                 └─ Serveur MCP ───────────────────┘
-                                                        Sauvegarde nuit → stockage objet UE
+Téléphone  (Obsidian + LiveSync) ─┼─ HTTPS ─ Caddy partagé ─┬─ CouchDB ⇄ CLI LiveSync (daemon) ⇄ Fichiers du vault (Markdown)
+Claude (claude.ai, connecteur MCP)┘   (frankendeploy)        └─ Serveur MCP + OAuth ─────────────────────┘
+                                                                Sauvegarde nuit (restic) → S3 Infomaniak
 ```
 
 | Service | Rôle | Exposé |
 | --- | --- | --- |
-| `couchdb` | Base de synchro LiveSync | Oui, HTTPS via Caddy |
-| `livesync-bridge` | CouchDB ⇄ fichiers du vault | Non |
-| `vault-mcp` | Serveur MCP pour Claude | Oui, HTTPS via Caddy, authentifié |
-| `caddy` | HTTPS automatique | 80 / 443 |
+| `couchdb` | Base de synchro LiveSync | Oui, `sync.olivier-petit.dev`, via le Caddy partagé |
+| `livesync-cli` | CouchDB ⇄ fichiers du vault (mode `daemon`) | Non |
+| `vault-mcp` | Serveur MCP et serveur d'autorisation OAuth pour Claude | Oui, `mcp.olivier-petit.dev`, via le Caddy partagé |
+
+Le HTTPS vient du Caddy de frankendeploy déjà en place sur le serveur (`/opt/frankendeploy/caddy/apps/vault.caddy`).
 
 ## Serveur MCP : outils envisagés
 
@@ -99,13 +101,17 @@ ville: Lyon
 4. Contrôle : mêmes comptes que Notion, 10 fiches comparées champ par champ, relances à 2 semaines visibles dans le dashboard.
 5. Bascule : Notion en lecture seule un mois.
 
-## Questions pour le grill
+## Grill (19 et 20 novembre 2026)
 
-- Hébergeur, pays, RAM et disque libres du serveur BetClash ; cohabitation avec BetClash (réseau Docker, Caddy partagé ou non).
-- Sous-domaines (`sync.` / `mcp.` sur olivier-petit.dev ?).
-- Langage du MCP : PHP (SDK MCP Symfony) ou TypeScript (SDK officiel) ? Transport Streamable HTTP.
-- Authentification exigée par les connecteurs personnalisés claude.ai à date (OAuth / DCR, ou autre) et comment l'implémenter sans service hors UE.
-- Pont LiveSync : maturité, gestion des conflits quand Claude et Olivier écrivent la même note, chiffrement de bout en bout (phrase de passe côté pont).
-- Script de migration : dans ce dépôt ou à part ? Langage ? Tests sur un export réel anonymisé ?
-- Découpage en épiques et issues, ordre de livraison (infra + synchro d'abord, puis migration, puis MCP, puis dashboard).
-- Stratégie de tests : unitaires sur les outils MCP, intégration avec un vault de test, e2e (connecteur claude.ai).
+Les questions du cadrage sont tranchées : voir le tableau des décisions ci-dessus et les ADR 0002 à 0005. Workflow : celui d'abcrows, sans board ni mutation (voir [Contribuer](../CONTRIBUTING.md)).
+
+## Épiques
+
+Dans l'ordre :
+
+1. `epic:infra-synchro` : CouchDB en ligne, déploiement, Mac et iPhone synchronisés, fichiers sur le serveur, sauvegardes, sonde de synchro.
+2. `epic:migration-notion` : inventaire fait le 2026-11-19 (295 entrées dans les bases citées plus haut : Contacts 30, Échanges 13, Entreprises 9, To do Emploi 119, To do Personnel 124). Périmètre et nettoyage à trancher au début de l'épique.
+3. `epic:mcp` : serveur MCP, OAuth, outils.
+4. `epic:tableau-de-bord` : `CRM.base`, `Tâches.base`, `00 Tableau de bord.md`.
+
+Seules les issues de la première épique sont écrites. Les suivantes se découpent au moment de les commencer.
