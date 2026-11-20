@@ -82,7 +82,7 @@ check "couchdb redémarre seul (unless-stopped)" \
 echo "vault.caddy"
 check "caddy validate accepte la configuration" \
   "${compose[@]}" run --rm --no-deps -T caddy \
-    caddy validate --config /config/Caddyfile --adapter caddyfile
+    caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
 echo "Démarrage de la pile de test"
 # Pas de --wait : il échoue sur couchdb-init, qui s'arrête une fois la base

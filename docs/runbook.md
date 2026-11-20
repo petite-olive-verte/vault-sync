@@ -40,7 +40,7 @@ Première installation, à la main tant que `deploy/deploy.sh` (#8) n'existe pas
    $EDITOR .env   # COUCHDB_USER, COUCHDB_PASSWORD (openssl rand -base64 32), COUCHDB_DATABASE ; modèle : .env.example
    ```
 
-3. Depuis le Mac : `scp deploy/compose.yaml betclash:/opt/obsidian-sync/` et `scp deploy/vault.caddy betclash:/opt/frankendeploy/caddy/vault.caddy.candidat` (hors de `apps/`, donc ignoré par Caddy).
+3. Depuis le Mac : `scp deploy/compose.yaml betclash:/opt/obsidian-sync/` et `scp deploy/vault.caddy betclash:/tmp/vault.caddy` (hors de `apps/`, donc ignoré par Caddy).
 4. Démarrer CouchDB et créer la base :
 
    ```sh
@@ -50,20 +50,23 @@ Première installation, à la main tant que `deploy/deploy.sh` (#8) n'existe pas
    docker compose ps                  # couchdb « healthy »
    ```
 
-5. Valider le candidat **avant** de le poser dans `apps/`, puis recharger. Un `vault.caddy` invalide posé dans `apps/` ferait échouer le prochain rechargement de Caddy, celui d'un déploiement de BetClash compris. La validation monte une configuration de travail : les options globales du Caddyfile de frankendeploy, les autres sites de `apps/`, et le candidat à la place de l'éventuel `vault.caddy` en service.
+5. Valider le candidat **avant** de le poser dans `apps/`, puis recharger. Un `vault.caddy` invalide posé dans `apps/` ferait échouer le prochain rechargement de Caddy, celui d'un déploiement de BetClash compris. La validation monte, dans le conteneur, une configuration de travail : les options globales du Caddyfile de frankendeploy, les autres sites de `apps/`, et le candidat à la place de l'éventuel `vault.caddy` en service.
+
+   Montages du conteneur `caddy` (relevés le 2026-11-20) : `/opt/frankendeploy/caddy/Caddyfile` → `/etc/caddy/Caddyfile`, `apps/` → `/config/apps`, `logs/` → `/config/logs`. Le reste de `/opt/frankendeploy/caddy/` n'est pas visible du conteneur, d'où le `docker cp`.
 
    ```sh
-   docker exec caddy sh -c '
-     { sed "/^import /d" /config/Caddyfile
+   docker cp /tmp/vault.caddy caddy:/tmp/vault.caddy.candidat \
+   && docker exec caddy sh -c '
+     { sed "/^import /d" /etc/caddy/Caddyfile
        for f in /config/apps/*.caddy; do [ "$f" = /config/apps/vault.caddy ] || echo "import $f"; done
-       echo "import /config/vault.caddy.candidat"
+       echo "import /tmp/vault.caddy.candidat"
      } > /tmp/validation.Caddyfile
      caddy validate --config /tmp/validation.Caddyfile --adapter caddyfile' \
-   && mv /opt/frankendeploy/caddy/vault.caddy.candidat /opt/frankendeploy/caddy/apps/vault.caddy \
-   && docker exec caddy caddy reload --config /config/Caddyfile --adapter caddyfile
+   && cp /tmp/vault.caddy /opt/frankendeploy/caddy/apps/vault.caddy \
+   && docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
    ```
 
-   Si la validation échoue, rien n'est posé ni rechargé : corriger `deploy/vault.caddy` et reprendre à l'étape 3. Les droits d'écriture dans `/opt/frankendeploy/caddy/` sont ceux de l'utilisateur de frankendeploy ; préfixer par `sudo` si besoin.
+   Si la validation échoue, rien n'est posé ni rechargé : corriger `deploy/vault.caddy` et reprendre à l'étape 3. `/opt/frankendeploy/caddy/` appartient à `debian`, l'utilisateur SSH : pas besoin de `sudo`.
 
 6. Vérifier, depuis le Mac :
 
@@ -79,7 +82,7 @@ Première installation, à la main tant que `deploy/deploy.sh` (#8) n'existe pas
 
    Puis sur le serveur : `ss -ltn | grep 5984` ne renvoie rien (aucun port ouvert sur l'hôte), et `docker ps --format '{{.Names}} {{.Status}}'` montre les conteneurs BetClash avec le même âge qu'à l'étape 1.
 
-Retour arrière : `rm /opt/frankendeploy/caddy/apps/vault.caddy`, `docker exec caddy caddy reload --config /config/Caddyfile --adapter caddyfile`, puis `docker compose down` dans `/opt/obsidian-sync`. Les volumes restent ; `docker compose down -v` les efface, données comprises.
+Retour arrière : `rm /opt/frankendeploy/caddy/apps/vault.caddy`, `docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`, puis `docker compose down` dans `/opt/obsidian-sync`. Les volumes restent ; `docker compose down -v` les efface, données comprises.
 
 À savoir :
 
