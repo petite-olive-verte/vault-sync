@@ -1,0 +1,32 @@
+# Site du vault pour le Caddy de frankendeploy, partagé avec BetClash.
+# Se valide avant d'être posé dans /opt/frankendeploy/caddy/apps/vault.caddy
+# (voir docs/runbook.md, « Déploiement ») : une erreur ici empêcherait Caddy de
+# recharger, BetClash compris.
+#
+# Caddy joint CouchDB par le réseau Docker « frankendeploy » (deploy/compose.yaml).
+
+sync.olivier-petit.dev {
+	# Pas de flush_interval : Caddy transmet déjà sans tampon les réponses de
+	# longueur inconnue, comme le flux _changes de LiveSync, et -1 l'empêcherait
+	# de couper la requête vers CouchDB quand le client s'en va.
+	reverse_proxy couchdb:5984 {
+		transport http {
+			dial_timeout 5s
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	log {
+		output file /config/logs/vault.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+		format json
+	}
+}

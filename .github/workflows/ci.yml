@@ -1,0 +1,25 @@
+name: CI
+
+# Pas de déclenchement sur les PR d'issue vers une branche d'épique : le run
+# local fait foi, la CI se joue sur la PR d'épique vers develop, et sur main.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Pile CouchDB et Caddy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck deploy/tests/*.sh
+      - name: Test d'intégration
+        run: bash deploy/tests/integration.sh

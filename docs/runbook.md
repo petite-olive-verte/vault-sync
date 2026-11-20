@@ -1,6 +1,6 @@
 # Runbook
 
-> État : à écrire. Rien n'est déployé. Les grandes lignes ci-dessous viennent du cadrage. Chaque section se complète dans l'épique qui livre la partie correspondante.
+> État : rien n'est déployé. La section « Déploiement » de CouchDB est écrite (#7) ; ailleurs, les grandes lignes viennent du cadrage. Chaque section se complète dans l'issue qui livre la partie correspondante.
 
 Tout tourne en Docker Compose dans `/opt/obsidian-sync` sur le serveur BetClash, séparé de BetClash pour qu'un redémarrage de l'un ne touche pas l'autre.
 
@@ -14,13 +14,87 @@ Le HTTPS vient du Caddy de frankendeploy (`/opt/frankendeploy/caddy/apps/vault.c
 
 ## Déploiement
 
-À écrire. Grandes lignes :
+### CouchDB
 
-1. Créer chez Cloudflare `sync.olivier-petit.dev` et `mcp.olivier-petit.dev` vers l'IP du serveur, en DNS seul (sans proxy).
-2. Depuis le Mac, `deploy/deploy.sh` copie `compose.yaml` dans `/opt/obsidian-sync` et `vault.caddy` dans le Caddy partagé, puis recharge Caddy après validation. Le `.env` (mot de passe CouchDB, phrase de passe LiveSync, hachage du mot de passe de connexion du MCP) se crée une fois sur le serveur, en droits 600, et ne quitte jamais le serveur.
-3. Lancer `docker compose up -d`, puis initialiser CouchDB : administrateur, base, réglages CORS demandés par LiveSync.
-4. Sur l'ordinateur, installer LiveSync, saisir l'URL et les identifiants, envoyer le vault. Sur le téléphone, installer LiveSync et récupérer la configuration par le lien d'installation qu'il génère.
-5. Dans claude.ai, ajouter le connecteur personnalisé qui pointe sur l'URL du MCP, puis tester `relances_du_jour`.
+Ce que la pile met en place (`deploy/compose.yaml`) :
+
+- `couchdb` : image `couchdb:3.5.3`, nœud unique, administrateur créé au premier démarrage depuis le `.env`. Les réglages de LiveSync (authentification obligatoire, CORS pour `app://obsidian.md`, `capacitor://localhost` et `http://localhost`, tailles de requête et de document) sont dans le fichier `livesync-ini` du Compose. Données dans le volume `obsidian-sync_couchdb-data`, administrateur, uuid du serveur et secret des sessions dans `obsidian-sync_couchdb-config`.
+- `couchdb-init` : crée la base `COUCHDB_DATABASE`, puis s'arrête. Rejouable.
+- Aucun port publié sur l'hôte. CouchDB rejoint le réseau Docker `frankendeploy`, celui du Caddy partagé, qui le joint sous le nom `couchdb:5984`.
+
+Prérequis :
+
+- Les enregistrements DNS `sync.olivier-petit.dev` et `mcp.olivier-petit.dev` → `179.237.126.206` chez Cloudflare, en **DNS seul** (nuage gris). Vérifier : `dig +short sync.olivier-petit.dev` renvoie l'IP.
+- Sur le serveur, Docker Compose 2.23 ou plus (`docker compose version`), pour les `configs` en ligne du Compose.
+- Le réseau `frankendeploy` existe et Caddy y est : `docker network inspect frankendeploy --format '{{range .Containers}}{{.Name}} {{end}}'` cite `caddy`.
+
+Première installation, à la main tant que `deploy/deploy.sh` (#8) n'existe pas :
+
+1. Noter l'état de BetClash, pour vérifier à la fin qu'il n'a pas redémarré : `docker ps --format '{{.Names}} {{.Status}}'`.
+2. Créer le dossier et le `.env`, une seule fois :
+
+   ```sh
+   sudo install -d -o debian -g debian /opt/obsidian-sync
+   cd /opt/obsidian-sync
+   install -m 600 /dev/null .env
+   $EDITOR .env   # COUCHDB_USER, COUCHDB_PASSWORD (openssl rand -base64 32), COUCHDB_DATABASE ; modèle : .env.example
+   ```
+
+3. Depuis le Mac : `scp deploy/compose.yaml betclash:/opt/obsidian-sync/` et `scp deploy/vault.caddy betclash:/opt/frankendeploy/caddy/vault.caddy.candidat` (hors de `apps/`, donc ignoré par Caddy).
+4. Démarrer CouchDB et créer la base :
+
+   ```sh
+   cd /opt/obsidian-sync
+   docker compose up -d
+   docker compose wait couchdb-init   # « exited with status code 0 »
+   docker compose ps                  # couchdb « healthy »
+   ```
+
+5. Valider le candidat **avant** de le poser dans `apps/`, puis recharger. Un `vault.caddy` invalide posé dans `apps/` ferait échouer le prochain rechargement de Caddy, celui d'un déploiement de BetClash compris. La validation monte une configuration de travail : les options globales du Caddyfile de frankendeploy, les autres sites de `apps/`, et le candidat à la place de l'éventuel `vault.caddy` en service.
+
+   ```sh
+   docker exec caddy sh -c '
+     { sed "/^import /d" /config/Caddyfile
+       for f in /config/apps/*.caddy; do [ "$f" = /config/apps/vault.caddy ] || echo "import $f"; done
+       echo "import /config/vault.caddy.candidat"
+     } > /tmp/validation.Caddyfile
+     caddy validate --config /tmp/validation.Caddyfile --adapter caddyfile' \
+   && mv /opt/frankendeploy/caddy/vault.caddy.candidat /opt/frankendeploy/caddy/apps/vault.caddy \
+   && docker exec caddy caddy reload --config /config/Caddyfile --adapter caddyfile
+   ```
+
+   Si la validation échoue, rien n'est posé ni rechargé : corriger `deploy/vault.caddy` et reprendre à l'étape 3. Les droits d'écriture dans `/opt/frankendeploy/caddy/` sont ceux de l'utilisateur de frankendeploy ; préfixer par `sudo` si besoin.
+
+6. Vérifier, depuis le Mac :
+
+   ```sh
+   curl -u admin https://sync.olivier-petit.dev/            # mot de passe demandé ; {"couchdb":"Welcome",...}
+   curl -s -o /dev/null -w '%{http_code}\n' https://sync.olivier-petit.dev/   # 401 : rien sans identifiants
+   curl -si -X OPTIONS https://sync.olivier-petit.dev/ \
+     -H 'Origin: app://obsidian.md' -H 'Access-Control-Request-Method: PUT' \
+     -H 'Access-Control-Request-Headers: authorization, content-type'
+     # 204, access-control-allow-origin: app://obsidian.md, access-control-allow-credentials: true
+   curl -sI https://betclash.olivier-petit.dev/ | head -1     # BetClash répond toujours
+   ```
+
+   Puis sur le serveur : `ss -ltn | grep 5984` ne renvoie rien (aucun port ouvert sur l'hôte), et `docker ps --format '{{.Names}} {{.Status}}'` montre les conteneurs BetClash avec le même âge qu'à l'étape 1.
+
+Retour arrière : `rm /opt/frankendeploy/caddy/apps/vault.caddy`, `docker exec caddy caddy reload --config /config/Caddyfile --adapter caddyfile`, puis `docker compose down` dans `/opt/obsidian-sync`. Les volumes restent ; `docker compose down -v` les efface, données comprises.
+
+À savoir :
+
+- Changer `COUCHDB_PASSWORD` dans le `.env` ne change pas le mot de passe : l'image n'écrit l'administrateur qu'au premier démarrage, dans le volume `couchdb-config`. Changer d'abord le mot de passe dans CouchDB (`curl -u admin -X PUT https://sync.olivier-petit.dev/_node/_local/_config/admins/admin -d '"<nouveau>"'`), puis le `.env`, puis `docker compose up -d` ; sinon la sonde de santé échoue.
+- Un réglage modifié par l'API de CouchDB (Fauxton, ou le bouton de correction de LiveSync) s'écrit dans le volume `couchdb-config` et l'emporte sur le fichier `livesync-ini` du Compose. Les réglages de référence restent ceux du Compose : vérifier avec `curl -u admin https://sync.olivier-petit.dev/_node/_local/_config/cors`.
+
+### Suite, à écrire dans les issues qui les livrent
+
+1. `deploy/deploy.sh` (#8) reprend les étapes 3 à 5 depuis le Mac.
+2. Sur l'ordinateur, installer LiveSync, saisir l'URL et les identifiants, envoyer le vault. Sur le téléphone, installer LiveSync et récupérer la configuration par le lien d'installation qu'il génère.
+3. Dans claude.ai, ajouter le connecteur personnalisé qui pointe sur l'URL du MCP, puis tester `relances_du_jour`.
+
+### Tester la pile en local
+
+`bash deploy/tests/integration.sh` monte `compose.yaml` avec un Caddy qui charge `vault.caddy` comme celui du serveur, avec des certificats locaux, puis vérifie en HTTPS la bannière, la base, les réglages de LiveSync, le CORS et la persistance. Il faut Docker, `curl`, `jq`, et le port `127.0.0.1:18443` libre (`TEST_HTTPS_PORT` pour en changer). La CI le joue sur les PR vers `develop` et `main`.
 
 ## Redémarrage
 
