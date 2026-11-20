@@ -16,7 +16,7 @@ assignees: ""
 
 ## Environnement
 
-<!-- Service touché : couchdb, livesync-bridge, vault-mcp, caddy, migration ou vault. Appareil : ordinateur ou iPhone. Versions d'Obsidian et de LiveSync. -->
+<!-- Service touché : couchdb, livesync-cli, vault-mcp, vault.caddy (Caddy partagé), sauvegarde, migration ou vault. Appareil : ordinateur ou iPhone. Versions d'Obsidian et de LiveSync. -->
 
 ## Journaux
 

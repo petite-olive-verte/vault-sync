@@ -1,14 +1,14 @@
 ---
-statut: Proposé
-date: 2026-11-06
+statut: Accepté
+date: 2026-11-20
 decideurs: Olivier
 ---
 
-# Matérialiser le vault en fichiers sur le serveur avec le pont LiveSync
+# Matérialiser le vault en fichiers sur le serveur avec la CLI officielle de LiveSync
 
 ## Contexte et problème
 
-LiveSync range le vault dans CouchDB sous forme de documents découpés en morceaux, chiffrés si le chiffrement de bout en bout est activé. Le serveur MCP et la sauvegarde ont besoin de fichiers Markdown ordinaires sur le serveur. Une écriture de Claude doit aussi revenir sur l'ordinateur et l'iPhone en quelques secondes.
+LiveSync range le vault dans CouchDB sous forme de documents découpés en morceaux, chiffrés quand le chiffrement de bout en bout est activé. Le serveur MCP et la sauvegarde ont besoin de fichiers Markdown ordinaires sur le serveur. Une écriture de Claude doit aussi revenir sur l'ordinateur et l'iPhone en quelques secondes.
 
 ## Facteurs de décision
 
@@ -16,36 +16,50 @@ LiveSync range le vault dans CouchDB sous forme de documents découpés en morce
 - La propagation marche dans les deux sens, des appareils vers les fichiers et des fichiers vers les appareils.
 - Le chiffrement de bout en bout de LiveSync reste activé.
 - Quand Claude et Olivier modifient la même note, rien ne se perd.
+- Un outil publié, versionné, qu'on peut épingler.
 
 ## Options envisagées
 
-- Pont LiveSync, `livesync-bridge`, qui recopie CouchDB vers un dossier de fichiers et inversement
+- CLI officielle de LiveSync en mode `daemon`
+- Pont LiveSync, `livesync-bridge`
 - Serveur MCP qui lit et écrit directement dans CouchDB, au format de LiveSync
 - Obsidian ouvert en permanence, avec le plugin Local REST API
 
 ## Décision
 
-Option proposée : « Pont LiveSync », parce que le MCP et la sauvegarde travaillent alors sur de simples fichiers, et que le pont renvoie leurs écritures dans CouchDB.
+Option retenue : « CLI officielle de LiveSync en mode `daemon` », parce qu'elle partage le cœur du plugin, garde les deux versions d'une note en conflit au lieu d'en écraser une, et sort en image Docker versionnée à chaque release.
+
+- Image `ghcr.io/vrtmrz/livesync-cli`, version épinglée (`1.0.51-cli` au 2026-11-20), jamais `latest`. Une montée de version se fait après lecture du changelog.
+- Le coffre vit en Markdown dans `/opt/obsidian-sync/vault`. La CLI suit le flux `_changes` de CouchDB vers le disque, et surveille le disque vers CouchDB.
+- La phrase de passe du chiffrement vit dans le `.env` du serveur, en droits 600.
+
+Le pont `livesync-bridge` prévu au départ est écarté au grill du 2026-11-20 : aucune version publiée, aucune gestion de conflit (la dernière écriture gagne), des arrêts silencieux signalés dans ses issues, pas d'image Docker.
 
 ### Conséquences
 
 - Bien : le MCP ne dépend pas du format interne de LiveSync.
+- Bien : une note modifiée en même temps sur l'iPhone et par Claude garde ses deux versions, et Obsidian montre le conflit.
 - Bien : la sauvegarde la plus simple à relire est une archive de fichiers Markdown.
-- Mauvais : un conteneur de plus à exploiter et à surveiller.
-- Mauvais : le pont doit connaître la phrase de passe du chiffrement. Elle vit dans un fichier de secrets que seul le pont peut lire.
-- À vérifier au grill : la maturité du pont, son délai de propagation, et son comportement quand deux écritures touchent la même note.
+- Mauvais : un conteneur de plus à exploiter et à surveiller. Une sonde vérifie que la synchro tourne ([ADR 0005](0005-hebergement-serveur-betclash.md)).
+- Mauvais : la CLI garde une réplique locale de la base, donc plus de disque.
+- Mauvais : la CLI connaît la phrase de passe. Les notes existent en clair sur le serveur, ce que le MCP exige de toute façon.
+- À régler à l'installation : la clé d'identifiants (« ID key ») des coffres chiffrés et la normalisation des chemins (NFC) doivent être celles du plugin.
 
 ### Confirmation
 
-Sur un vault de test, une note créée sur l'ordinateur apparaît dans le dossier du serveur. Une note écrite dans ce dossier apparaît sur l'iPhone. Deux modifications concurrentes de la même note sont toutes les deux conservées.
+Le test d'intégration, sur une pile CouchDB et CLI de test, vérifie trois choses : un fichier écrit sur le disque arrive dans CouchDB, un document de CouchDB arrive sur le disque, et deux modifications concurrentes de la même note sont toutes les deux conservées. En production, une note créée sur l'iPhone apparaît dans `/opt/obsidian-sync/vault`, et inversement.
 
 ## Avantages et inconvénients des options
 
+### CLI officielle de LiveSync en mode `daemon`
+
+- Bien : même cœur que le plugin, conflits conservés, image officielle versionnée.
+- Mauvais : récente, avec des bugs corrigés ces dernières semaines. On épingle la version et on la surveille.
+
 ### Pont LiveSync
 
-- Bien : des fichiers ordinaires, lisibles par n'importe quel outil.
-- Bien : synchro dans les deux sens.
-- Mauvais : projet tiers dont la maturité reste à évaluer.
+- Bien : des fichiers ordinaires, synchro dans les deux sens.
+- Mauvais : jamais publié, maintenu par à-coups, aucune gestion de conflit, image à construire soi-même.
 
 ### MCP directement sur CouchDB
 
@@ -61,4 +75,5 @@ Sur un vault de test, une note créée sur l'ordinateur apparaît dans le dossie
 ## Plus d'informations
 
 - Dépend de l'[ADR 0001](0001-synchro-livesync-couchdb.md).
-- Question du grill : maturité du pont, conflits entre Claude et Olivier, phrase de passe côté pont.
+- [README de la CLI](https://github.com/vrtmrz/obsidian-livesync/blob/main/src/apps/cli/README.md) et [dépôt du pont](https://github.com/vrtmrz/livesync-bridge).
+- Le nom du fichier garde « pont » pour ne pas casser les liens existants.
