@@ -74,7 +74,7 @@ Le projet n'utilise que des services européens (Union européenne ou Suisse). C
 | GitHub | États-Unis | Code, issues, CI des tests, image de la CLI LiveSync (ghcr.io) | Code et documentation, aucune note du vault | Assumée |
 | Anthropic, claude.ai | États-Unis | Client du serveur MCP | Les notes que Claude lit ou écrit | Assumée, c'est le but du projet |
 | Let's Encrypt | États-Unis | Certificats HTTPS obtenus par le Caddy partagé | Les noms de domaine | Assumée |
-| Docker Hub | États-Unis | Image de CouchDB | Aucune note, le serveur télécharge des images | Assumée |
+| Docker Hub | États-Unis | Image de CouchDB ; image de Caddy pour les tests et la CI | Aucune note, le serveur télécharge des images | Assumée |
 | Cloudflare | États-Unis | DNS de `olivier-petit.dev`, sans proxy | Les noms de domaine | Assumée |
 | Obsidian | Canada | Application sur l'ordinateur et l'iPhone | Aucune note : l'application tourne en local et n'envoie rien sans Obsidian Sync | Assumée |
 

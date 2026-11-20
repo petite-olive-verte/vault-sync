@@ -1,0 +1,24 @@
+# Pile de test, à superposer à deploy/compose.yaml (voir integration.sh).
+#
+# Ajoute un Caddy monté comme celui de frankendeploy sur le serveur (relevé le
+# 2026-11-20 : caddy v2.11.6, Caddyfile en /etc/caddy/Caddyfile, sites en
+# /config/apps/) : son Caddyfile importe /config/apps/*.caddy, où l'on pose
+# deploy/vault.caddy tel quel. Le réseau frankendeploy, externe en production (créé par
+# frankendeploy), est créé ici par Compose.
+services:
+  caddy:
+    image: caddy:2.11.6-alpine
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    ports:
+      - "127.0.0.1:${TEST_HTTPS_PORT:-18443}:443"
+    volumes:
+      # Chemins relatifs à deploy/, dossier du premier fichier Compose.
+      - ./tests/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./vault.caddy:/config/apps/vault.caddy:ro
+    networks:
+      - frankendeploy
+
+networks:
+  frankendeploy:
+    external: false
+    name: vault-sync-test-frankendeploy

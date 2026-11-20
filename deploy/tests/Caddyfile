@@ -1,0 +1,10 @@
+# Réplique, pour les tests, du Caddyfile que frankendeploy écrit sur le serveur
+# (/opt/frankendeploy/caddy/Caddyfile). Seule différence : des certificats
+# signés par l'autorité locale de Caddy au lieu de Let's Encrypt.
+{
+	admin localhost:2019
+	local_certs
+	skip_install_trust
+}
+
+import /config/apps/*.caddy

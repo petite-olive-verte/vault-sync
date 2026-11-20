@@ -1,0 +1,110 @@
+# Pile du vault sur le serveur BetClash, dans /opt/obsidian-sync (ADR 0005).
+#
+# Aucun port publié sur l'hôte : CouchDB n'est joignable que par le Caddy de
+# frankendeploy, à travers le réseau Docker « frankendeploy » qu'il partage
+# avec lui. Le site se déclare dans deploy/vault.caddy.
+#
+# Les variables viennent du .env posé à côté de ce fichier sur le serveur
+# (voir .env.example) ; Compose refuse de démarrer s'il en manque une.
+# Demande Docker Compose 2.23 ou plus (configs en ligne).
+name: obsidian-sync
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  couchdb:
+    image: &couchdb-image couchdb:3.5.3
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:?à renseigner dans .env}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?à renseigner dans .env}
+    volumes:
+      - couchdb-data:/opt/couchdb/data
+      # L'image y écrit l'administrateur, et CouchDB l'uuid du serveur et le
+      # secret des sessions : sans ce volume, une recréation du conteneur les
+      # changerait.
+      - couchdb-config:/opt/couchdb/etc/local.d
+    configs:
+      - source: livesync-ini
+        target: /opt/couchdb/etc/default.d/90-livesync.ini
+    networks:
+      - default
+      - frankendeploy
+    healthcheck:
+      # require_valid_user : même /_up demande l'authentification.
+      test: ["CMD-SHELL", "curl -fsS -u \"$$COUCHDB_USER:$$COUCHDB_PASSWORD\" http://localhost:5984/_up >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+
+  # Crée la base de LiveSync. Rejouable : une base déjà là n'est pas une erreur.
+  couchdb-init:
+    image: *couchdb-image
+    restart: "no"
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:?à renseigner dans .env}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?à renseigner dans .env}
+      COUCHDB_DATABASE: ${COUCHDB_DATABASE:?à renseigner dans .env}
+    configs:
+      - source: couchdb-init
+        target: /couchdb-init.sh
+    entrypoint: ["sh", "/couchdb-init.sh"]
+    networks:
+      - default
+    logging: *logging
+
+volumes:
+  couchdb-data:
+  couchdb-config:
+
+networks:
+  # Réseau du Caddy de frankendeploy, créé par `frankendeploy server setup`.
+  frankendeploy:
+    external: true
+    name: frankendeploy
+
+configs:
+  # Réglages que LiveSync demande à CouchDB (ceux de son outil de
+  # provisionnement, utils/couchdb/provision.ts).
+  livesync-ini:
+    content: |
+      [couchdb]
+      single_node = true
+      max_document_size = 50000000
+
+      [chttpd]
+      require_valid_user = true
+      max_http_request_size = 4294967296
+      enable_cors = true
+
+      [chttpd_auth]
+      require_valid_user = true
+
+      [httpd]
+      WWW-Authenticate = Basic realm="couchdb"
+      enable_cors = true
+
+      [cors]
+      origins = app://obsidian.md,capacitor://localhost,http://localhost
+      credentials = true
+
+  couchdb-init:
+    content: |
+      set -eu
+      code=$$(curl -sS -o /dev/null -w '%{http_code}' \
+        -u "$$COUCHDB_USER:$$COUCHDB_PASSWORD" \
+        -X PUT "http://couchdb:5984/$$COUCHDB_DATABASE")
+      case "$$code" in
+        201|202) echo "Base $$COUCHDB_DATABASE créée" ;;
+        412) echo "Base $$COUCHDB_DATABASE déjà là" ;;
+        *) echo "Création de la base $$COUCHDB_DATABASE : HTTP $$code" >&2; exit 1 ;;
+      esac
