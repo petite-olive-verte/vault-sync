@@ -1,49 +1,49 @@
 # vault-sync
 
-Ce dépôt prépare le remplacement de Notion par un vault Obsidian, synchronisé entre l'ordinateur et l'iPhone d'Olivier et hébergé sur le serveur BetClash. Claude lit et modifie le vault par un serveur MCP distant, pour tenir le CRM de prospection et les tâches. Un tableau de bord en Obsidian Bases remplace celui de Notion avec les relances, le pipeline, les prescripteurs et les tâches de la semaine.
+This repository prepares the move from Notion to an Obsidian vault, synced between Olivier's computer and iPhone and hosted on the BetClash server. Claude reads and edits the vault through a remote MCP server, to keep the prospecting CRM and the tasks up to date. A dashboard built with Obsidian Bases replaces the Notion one, with follow-ups, the pipeline, referrers and the week's tasks.
 
-## État
+## Status
 
-Grill fait (19 et 20 novembre 2026), rien de développé. Les décisions sont dans le [cadrage](docs/cadrage.md) et les [ADR](docs/adr/README.md) ; le travail part en quatre épiques, dans l'ordre : infrastructure et synchro, migration Notion, MCP, tableau de bord. Rien n'est installé sur le serveur BetClash.
+Grill done (19 and 20 November 2026), nothing built yet. The decisions are in the [scoping document](docs/cadrage.md) and the [ADRs](docs/adr/README.md). The work is split into four epics, in this order: infrastructure and sync, Notion migration, MCP, dashboard. Nothing is installed on the BetClash server.
 
 ## Architecture
 
 ```
-Ordinateur (Obsidian + LiveSync) ─┐
-Téléphone  (Obsidian + LiveSync) ─┼─ HTTPS ─ Caddy partagé ─┬─ CouchDB ⇄ CLI LiveSync (daemon) ⇄ Fichiers du vault (Markdown)
-Claude (claude.ai, connecteur MCP)┘   (frankendeploy)        └─ Serveur MCP + OAuth ─────────────────────┘
-                                                                Sauvegarde nuit (restic) → S3 Infomaniak
+Computer   (Obsidian + LiveSync) ─┐
+Phone      (Obsidian + LiveSync) ─┼─ HTTPS ─ Shared Caddy  ─┬─ CouchDB ⇄ LiveSync CLI (daemon) ⇄ Vault files (Markdown)
+Claude (claude.ai, MCP connector) ┘   (frankendeploy)        └─ MCP server + OAuth ──────────────────────┘
+                                                                Nightly backup (restic) → Infomaniak S3
 ```
 
-Les appareils synchronisent avec CouchDB. La CLI officielle de LiveSync tient à jour une copie du vault en fichiers Markdown. Le serveur MCP lit et écrit ces fichiers pour Claude, et la sauvegarde les envoie chaque nuit, chiffrés, vers le stockage S3 d'Infomaniak.
+The devices sync with CouchDB. The official LiveSync CLI keeps a copy of the vault as Markdown files up to date. The MCP server reads and writes these files for Claude, and the backup sends them every night, encrypted, to Infomaniak's S3 storage.
 
-| Service | Rôle | Exposé sur Internet |
+| Service | Role | Exposed to the internet |
 | --- | --- | --- |
-| `couchdb` | Base de synchro LiveSync | Oui, `sync.olivier-petit.dev`, via le Caddy partagé |
-| `livesync-cli` | Recopie CouchDB vers les fichiers du vault, et inversement | Non |
-| `vault-mcp` | Serveur MCP et OAuth pour Claude | Oui, `mcp.olivier-petit.dev`, via le Caddy partagé |
+| `couchdb` | LiveSync sync database | Yes, `sync.olivier-petit.dev`, through the shared Caddy |
+| `livesync-cli` | Copies CouchDB to the vault files, and the other way round | No |
+| `vault-mcp` | MCP server and OAuth for Claude | Yes, `mcp.olivier-petit.dev`, through the shared Caddy |
 
-Le HTTPS vient du Caddy de frankendeploy, déjà en place sur le serveur pour BetClash.
+HTTPS comes from the frankendeploy Caddy, already running on the server for BetClash.
 
-Le projet n'utilise que des services européens (Union européenne ou Suisse). Les dépendances hors Europe sont listées et assumées une par une dans l'[ADR 0005](docs/adr/0005-hebergement-serveur-betclash.md#dépendances-hors-europe).
+The project uses only European services (European Union or Switzerland). Dependencies outside Europe are listed and accepted one by one in [ADR 0005](docs/adr/0005-hebergement-serveur-betclash.md#dépendances-hors-europe).
 
-## Arborescence prévue
+## Planned layout
 
 ```
-deploy/           compose.yaml, vault.caddy, deploy.sh, scripts de sauvegarde
-mcp/              serveur MCP
-migration/        scripts d'import et de nettoyage de l'export Notion
-vault-template/   structure du vault, modèles de notes, fichiers .base
+deploy/           compose.yaml, vault.caddy, deploy.sh, backup scripts
+mcp/              MCP server
+migration/        scripts to import and clean up the Notion export
+vault-template/   vault structure, note templates, .base files
 docs/
-  cadrage.md      objectif, décisions, questions pour le grill
-  adr/            décisions d'architecture au format MADR
-  runbook.md      déploiement, redémarrage, sauvegardes, restauration, surveillance
+  cadrage.md      goal, decisions, questions for the grill
+  adr/            architecture decisions in MADR format
+  runbook.md      deployment, restart, backups, restore, monitoring
 ```
 
 ## Documentation
 
-- [Cadrage](docs/cadrage.md)
-- [Décisions d'architecture](docs/adr/README.md)
+- [Scoping document](docs/cadrage.md)
+- [Architecture decisions](docs/adr/README.md)
 - [Runbook](docs/runbook.md)
-- [Contribuer](CONTRIBUTING.md) : branches, PR, TDD, Conventional Commits
-- [Plan détaillé](https://claude.ai/artifact/U5erbwwK3DnLqGFFNV6SnQ) : comparatif des synchros, esquisse de `CRM.base`, planning
+- [Contributing](CONTRIBUTING.md): branches, PRs, TDD, Conventional Commits
+- [Detailed plan](https://claude.ai/artifact/U5erbwwK3DnLqGFFNV6SnQ): comparison of sync options, draft of `CRM.base`, schedule
